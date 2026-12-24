@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #0e1014;
+  --color-surface: #15181f;
+  --color-surface-elevated: #1b1f28;
+  --color-line: #252a35;
+  --color-line-subtle: #1e222b;
+  --color-ink: #eceef2;
+  --color-ink-muted: #9aa1b2;
+  --color-ink-subtle: #697082;
+  --color-accent: #e59a34;
+  --color-accent-hover: #f0ab4c;
+  --color-signal: #4eb89a;
+  --color-warn: #e06d53;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom studio range slider */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].studio-slider:focus-visible {
+  outline: none;
+}
+
+input[type="range"].studio-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: #252a35;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #eceef2;
+  border: 2px solid #0e1014;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+input[type="range"].studio-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+  background: #e59a34;
+}
+
+input[type="range"].studio-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(229, 154, 52, 0.45);
+  background: #e59a34;
+}
+
+input[type="range"].studio-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: #252a35;
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #eceef2;
+  border: 2px solid #0e1014;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
+}
+
+input[type="range"].studio-slider:hover::-moz-range-thumb {
+  transform: scale(1.15);
+  background: #e59a34;
+}
+
+input[type="range"].studio-slider:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

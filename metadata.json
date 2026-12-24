@@ -1,0 +1,6 @@
+{
+  "name": "Clareza — Estúdio de Melhoria de Áudio",
+  "description": "Ferramenta profissional para reduzir ruído, equalizar, comprimir, normalizar e comparar áudios em tempo real diretamente no navegador, com exportação em WAV.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

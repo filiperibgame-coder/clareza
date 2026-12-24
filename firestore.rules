@@ -1,0 +1,317 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ---------- Validation Blueprints ----------
+
+    function isValidAudioParams(p) {
+      return p is map
+        && p.keys().hasAll([
+          'cleanupEnabled', 'noiseReduction', 'highPassFreq', 'lowPassFreq', 'humFilterFreq',
+          'eqEnabled', 'lowGain', 'mudCut', 'presenceGain', 'deEsser', 'airGain',
+          'dynamicsEnabled', 'compThreshold', 'compRatio', 'compAttack', 'compRelease', 'warmth',
+          'outputEnabled', 'stereoWidth', 'normalizeTarget', 'normalizeEnabled', 'outputGain'
+        ])
+        && p.keys().hasOnly([
+          'cleanupEnabled', 'noiseReduction', 'highPassFreq', 'lowPassFreq', 'filterSlope',
+          'humFilterFreq', 'roomCutFreq', 'roomCutGain', 'noiseGateThreshold',
+          'eqEnabled', 'subGain', 'lowGain', 'mudCut', 'midGain', 'presenceGain',
+          'trebleGain', 'deEsser', 'deEsserFreq', 'airGain',
+          'dynamicsEnabled', 'compThreshold', 'compRatio', 'compKnee', 'compAttack',
+          'compRelease', 'warmth', 'exciter', 'reverbMix',
+          'outputEnabled', 'stereoWidth', 'pan', 'makeupGain', 'normalizeTarget',
+          'normalizeEnabled', 'limiterEnabled', 'outputGain'
+        ])
+        && p.cleanupEnabled is bool
+        && isNumberInRange(p.noiseReduction, 0, 100)
+        && isNumberInRange(p.highPassFreq, 20, 240)
+        && isNumberInRange(p.lowPassFreq, 6000, 20000)
+        && (!('filterSlope' in p) || p.filterSlope in [12, 24])
+        && p.humFilterFreq in [0, 50, 60]
+        && (!('roomCutFreq' in p) || isNumberInRange(p.roomCutFreq, 120, 1200))
+        && (!('roomCutGain' in p) || isNumberInRange(p.roomCutGain, 0, 12))
+        && (!('noiseGateThreshold' in p) || isNumberInRange(p.noiseGateThreshold, -80, -20))
+        && p.eqEnabled is bool
+        && (!('subGain' in p) || isNumberInRange(p.subGain, -12, 12))
+        && isNumberInRange(p.lowGain, -12, 12)
+        && isNumberInRange(p.mudCut, -12, 6)
+        && (!('midGain' in p) || isNumberInRange(p.midGain, -12, 12))
+        && isNumberInRange(p.presenceGain, -12, 12)
+        && (!('trebleGain' in p) || isNumberInRange(p.trebleGain, -12, 12))
+        && isNumberInRange(p.deEsser, 0, 12)
+        && (!('deEsserFreq' in p) || isNumberInRange(p.deEsserFreq, 4000, 9000))
+        && isNumberInRange(p.airGain, -12, 12)
+        && p.dynamicsEnabled is bool
+        && isNumberInRange(p.compThreshold, -40, 0)
+        && isNumberInRange(p.compRatio, 1, 12)
+        && (!('compKnee' in p) || isNumberInRange(p.compKnee, 0, 40))
+        && isNumberInRange(p.compAttack, 2, 80)
+        && isNumberInRange(p.compRelease, 40, 500)
+        && isNumberInRange(p.warmth, 0, 100)
+        && (!('exciter' in p) || isNumberInRange(p.exciter, 0, 100))
+        && (!('reverbMix' in p) || isNumberInRange(p.reverbMix, 0, 50))
+        && p.outputEnabled is bool
+        && isNumberInRange(p.stereoWidth, 0, 160)
+        && (!('pan' in p) || isNumberInRange(p.pan, -100, 100))
+        && (!('makeupGain' in p) || isNumberInRange(p.makeupGain, 0, 12))
+        && isNumberInRange(p.normalizeTarget, -6, -0.1)
+        && p.normalizeEnabled is bool
+        && (!('limiterEnabled' in p) || p.limiterEnabled is bool)
+        && isNumberInRange(p.outputGain, -12, 12);
+    }
+
+    function isValidConversionOptions(o) {
+      return o is map
+        && o.keys().hasAll([
+          'format', 'mp3Bitrate', 'wavBitDepth', 'aiffBitDepth', 'sampleRate', 'channels'
+        ])
+        && o.keys().hasOnly([
+          'format', 'mp3Bitrate', 'wavBitDepth', 'aiffBitDepth', 'sampleRate', 'channels'
+        ])
+        && o.format in ['mp3', 'wav', 'aiff']
+        && o.mp3Bitrate in [96, 128, 192, 256, 320]
+        && o.wavBitDepth in [16, 24, 32]
+        && o.aiffBitDepth in [16, 24]
+        && o.sampleRate in ['original', 48000, 44100, 22050, 16000]
+        && o.channels in ['original', 2, 1];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioSettings(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId', 'activePresetId', 'params', 'exportOptions', 'converterOptions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'activePresetId', 'params', 'exportOptions', 'converterOptions', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.activePresetId is string && data.activePresetId.size() <= 64
+        && isValidAudioParams(data.params)
+        && isValidConversionOptions(data.exportOptions)
+        && isValidConversionOptions(data.converterOptions)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomPreset(data, userId) {
+      return data is map
+        && data.keys().hasAll(['ownerId', 'name', 'description', 'params', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'description', 'params', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 32
+        && data.description is string && data.description.size() <= 140
+        && isValidAudioParams(data.params)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data, userId) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId', 'kind', 'sourceName', 'outputName', 'sourceFormat',
+          'outputFormat', 'sourceSizeBytes', 'durationSec', 'presetName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'kind', 'sourceName', 'outputName', 'sourceFormat',
+          'outputFormat', 'sourceSizeBytes', 'durationSec', 'presetName',
+          'outputSizeBytes', 'storagePath', 'downloadUrl', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.kind in ['enhance', 'convert']
+        && data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 160
+        && data.outputName is string && data.outputName.size() >= 1 && data.outputName.size() <= 180
+        && data.sourceFormat is string && data.sourceFormat.size() >= 1 && data.sourceFormat.size() <= 20
+        && data.outputFormat in ['mp3', 'wav', 'aiff']
+        && data.sourceSizeBytes is number && data.sourceSizeBytes >= 0 && data.sourceSizeBytes <= 200000000000
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 604800
+        && data.presetName is string && data.presetName.size() <= 48
+        && (!('outputSizeBytes' in data) || (data.outputSizeBytes is number && data.outputSizeBytes >= 0 && data.outputSizeBytes <= 200000000000))
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 360 && data.storagePath.matches('^users/' + userId + '/audio/[a-zA-Z0-9_\\-]+/.+$')))
+        && (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() >= 8 && data.downloadUrl.size() <= 1000 && data.downloadUrl.matches('^https://.+$')))
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Collections ----------
+
+    // Private owner-only user profile (PII email strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == request.auth.token.email
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoURL', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Synced studio settings (single fixed doc ID: 'studio')
+      match /settings/{settingId} {
+        allow get: if isValidId(userId)
+          && isOwner(userId)
+          && settingId == 'studio';
+        allow list: if false;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && settingId == 'studio'
+          && isValidStudioSettings(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && settingId == 'studio'
+          && isValidStudioSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'activePresetId', 'params', 'exportOptions', 'converterOptions', 'updatedAt'
+          ])
+          && hasParentUser(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && settingId == 'studio';
+      }
+
+      // Custom audio presets synced across devices
+      match /presets/{presetId} {
+        allow get: if isValidId(userId)
+          && isValidId(presetId)
+          && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(presetId)
+          && isOwner(userId)
+          && isValidCustomPreset(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(presetId)
+          && isOwner(userId)
+          && isValidCustomPreset(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'params', 'updatedAt'
+          ])
+          && hasParentUser(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(presetId)
+          && isOwner(userId)
+          && hasParentUser(userId);
+      }
+
+      // Append-only processing/conversion metadata history
+      match /history/{entryId} {
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidHistoryEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasParentUser(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && hasParentUser(userId);
+      }
+    }
+  }
+}

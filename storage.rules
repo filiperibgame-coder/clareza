@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// Regras sugeridas para o Firebase Storage do Clareza.
+// Publique no Console do Firebase (Storage > Rules) para habilitar uploads na nuvem.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId}/audio/{entryId}/{fileName} {
+      allow read: if request.auth != null
+        && request.auth.uid == userId;
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && entryId.matches('^[a-zA-Z0-9_\\-]+$')
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 1024 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('audio/.*')
+          || request.resource.contentType == 'application/octet-stream'
+        );
+
+      allow delete: if request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+
+      allow update: if false;
+    }
+  }
+}
