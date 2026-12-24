@@ -347,9 +347,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, initialMode, onClose
             <button
               type="button"
               disabled={busy}
-              onClick={() => {
+              onClick={async () => {
                 setFormError(null);
-                void signInWithGoogle();
+                setFormSuccess(null);
+                const res = await signInWithGoogle();
+                if (!res.ok && res.error) {
+                  setFormError(res.error);
+                }
               }}
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#2A303D] bg-[#1B1F28] px-4 py-2.5 text-sm font-medium text-[#ECEEF2] transition-colors hover:border-[#3A4150] hover:bg-[#222733] disabled:opacity-60"
             >

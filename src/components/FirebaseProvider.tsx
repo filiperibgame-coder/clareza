@@ -32,7 +32,7 @@ interface FirebaseContextValue {
   authError: string | null;
   clearAuthError: () => void;
   openAuthModal: (mode?: AuthModalMode) => void;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<AuthActionResult>;
   signInWithEmail: (email: string, password: string) => Promise<AuthActionResult>;
   signUpWithEmail: (
     name: string,
@@ -63,13 +63,22 @@ function mapFirebaseAuthError(error: unknown, fallback: string): string {
     case 'auth/too-many-requests':
       return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
     case 'auth/operation-not-allowed':
-      return 'Login por e-mail/senha ainda não foi ativado no Console do Firebase (Authentication > Sign-in method > E-mail/senha).';
+      return 'Provedor não ativado no Firebase Console. Vá em Authentication > Sign-in method e ative E-mail/senha (ou Google).';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'este domínio';
+      return `O domínio "${host}" não está autorizado no Firebase Console. Adicione "${host}" em Authentication > Settings > Authorized domains.`;
+    }
+    case 'auth/configuration-not-found':
+      return 'Autenticação não configurada neste projeto do Firebase. Abra Authentication > Sign-in method e ative os provedores.';
+    case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+    case 'auth/invalid-api-key':
+      return 'Chave de API do Firebase inválida ou bloqueada para este site (verifique as restrições de referenciador HTTP no Google Cloud Console).';
     case 'auth/network-request-failed':
       return 'Falha de conexão. Verifique sua internet e tente novamente.';
     case 'auth/popup-blocked':
       return 'O navegador bloqueou a janela de login. Permita pop-ups para entrar com Google.';
     default:
-      return fallback;
+      return code ? `${fallback} (${code})` : fallback;
   }
 }
 
@@ -134,17 +143,21 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setAuthModalOpen(true);
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
     setIsSigningIn(true);
     setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
       setAuthModalOpen(false);
+      return { ok: true };
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code ?? '';
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-        setAuthError(mapFirebaseAuthError(err, 'Não foi possível entrar com Google. Tente novamente.'));
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return { ok: false };
       }
+      const msg = mapFirebaseAuthError(err, 'Não foi possível entrar com Google. Tente novamente.');
+      setAuthError(msg);
+      return { ok: false, error: msg };
     } finally {
       setIsSigningIn(false);
     }
