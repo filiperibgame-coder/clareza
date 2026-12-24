@@ -57,7 +57,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onDelete,
   onUploadedEntry,
 }) => {
-  const { user, profileReady, isSigningIn, signInWithGoogle } = useFirebaseAuth();
+  const { user, profileReady, isSigningIn, openAuthModal } = useFirebaseAuth();
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const uploadTaskRef = useRef<UploadTask | null>(null);
 
@@ -119,17 +119,27 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           Histórico e arquivos na nuvem
         </h1>
         <p className="mt-3 max-w-md text-sm leading-relaxed text-[#9AA1B2]">
-          Entre com sua conta Google para salvar seus perfis personalizados, enviar áudios melhorados ou convertidos para a nuvem e baixar em qualquer dispositivo.
+          Crie sua conta gratuita ou entre para salvar seus perfis personalizados, enviar áudios melhorados ou convertidos para a nuvem e baixar em qualquer dispositivo.
         </p>
-        <button
-          type="button"
-          disabled={isSigningIn}
-          onClick={() => void signInWithGoogle()}
-          className="mt-7 inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#E59A34] px-5 py-2.5 text-sm font-semibold text-[#0E1014] transition-colors hover:bg-[#F0AB4C] disabled:opacity-60"
-        >
-          <LogIn className="h-4 w-4" />
-          {isSigningIn ? 'Entrando…' : 'Entrar com Google'}
-        </button>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            disabled={isSigningIn}
+            onClick={() => openAuthModal('signup')}
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#E59A34] px-5 py-2.5 text-sm font-semibold text-[#0E1014] transition-colors hover:bg-[#F0AB4C] disabled:opacity-60"
+          >
+            Criar conta
+          </button>
+          <button
+            type="button"
+            disabled={isSigningIn}
+            onClick={() => openAuthModal('login')}
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-[#2A303D] bg-[#15181F] px-5 py-2.5 text-sm font-medium text-[#ECEEF2] transition-colors hover:border-[#3A4150] hover:bg-[#1B1F28] disabled:opacity-60"
+          >
+            <LogIn className="h-4 w-4 text-[#9AA1B2]" />
+            Entrar
+          </button>
+        </div>
       </div>
     );
   }

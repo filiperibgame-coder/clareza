@@ -100,7 +100,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
   onOpenInStudio,
   onCloudUploadComplete,
 }) => {
-  const { user, profileReady, signInWithGoogle } = useFirebaseAuth();
+  const { user, profileReady, openAuthModal } = useFirebaseAuth();
 
   const [devices, setDevices] = useState<MicDevice[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
@@ -555,7 +555,7 @@ export const RecorderView: React.FC<RecorderViewProps> = ({
 
   const handleUploadTake = async (take: RecordedTake) => {
     if (!user || !profileReady) {
-      await signInWithGoogle();
+      if (!user) openAuthModal('login');
       return;
     }
 

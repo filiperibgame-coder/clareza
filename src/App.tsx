@@ -141,7 +141,7 @@ function loadConverterOptions(): ConversionOptions {
 }
 
 export default function App() {
-  const { user, profileReady, authError, clearAuthError, signInWithGoogle } = useFirebaseAuth();
+  const { user, profileReady, authError, clearAuthError, openAuthModal } = useFirebaseAuth();
   const initialSession = useMemo(() => loadSavedSession(), []);
 
   // Active file stored as a lightweight File/Blob handle (never copied into RAM on upload!)
@@ -768,8 +768,12 @@ export default function App() {
     const wantsCloud = exportDestination === 'cloud' || exportDestination === 'both';
 
     if (wantsCloud && (!activeUid || !profileReady)) {
-      setExportError('Entre com sua conta Google para enviar arquivos para a nuvem.');
-      await signInWithGoogle();
+      if (!user) {
+        setExportError('Entre ou crie uma conta para enviar arquivos para a nuvem.');
+        openAuthModal('login');
+      } else {
+        setExportError('Confirme seu e-mail pelo link enviado para liberar uploads na nuvem.');
+      }
       return;
     }
 

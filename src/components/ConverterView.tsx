@@ -99,7 +99,7 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
   onConversionComplete,
   onCloudUploadComplete,
 }) => {
-  const { user, profileReady, signInWithGoogle } = useFirebaseAuth();
+  const { user, profileReady, openAuthModal } = useFirebaseAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<ConverterQueueItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -358,7 +358,7 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
   const handleUploadItem = async (item: ConverterQueueItem) => {
     if (!item.outputBlob || !item.outputName) return;
     if (!user || !profileReady) {
-      await signInWithGoogle();
+      if (!user) openAuthModal('login');
       return;
     }
 
@@ -433,7 +433,7 @@ export const ConverterView: React.FC<ConverterViewProps> = ({
 
   const handleUploadAll = async () => {
     if (!user || !profileReady) {
-      await signInWithGoogle();
+      if (!user) openAuthModal('login');
       return;
     }
     const targets = items.filter(
